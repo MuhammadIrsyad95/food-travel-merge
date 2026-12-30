@@ -201,7 +201,7 @@ function PieceModel({ piece, index, size, selected, dragged, drag, taps }: Piece
       lift += Math.abs(Math.sin(time * 4.5)) * size * 0.1;
       spin = Math.sin(time * 3) * 0.22;
     }
-    const scale = size * (piece.kind === "generator" ? 0.96 : piece.kind === "bubble" ? 0.6 : 0.86) * (dragged ? 1.22 : 1) * appear;
+    const scale = size * (piece.kind === "generator" ? 1.02 : piece.kind === "bubble" ? 0.64 : 0.94) * (dragged ? 1.22 : 1) * appear;
     b.scale.set(scale * squashX, scale * squashY, scale * squashX);
     b.position.y = lift;
     b.rotation.y = spin;

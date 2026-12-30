@@ -38,6 +38,14 @@ To add a food chain, add an entry in `src/game/chains.ts` and a model for each l
 
 Progress is saved in the browser's LocalStorage, so it stays on that device and browser.
 
+## Pocket pet
+
+The Pet tab is an optional bonus game on a toy with three buttons: A confirms, B moves, C goes back (keys A, B, C or 1, 2, 3). Its code is in `src/tamagotchi`, and it has its own save, so it keeps living while the game is closed.
+
+## Sound
+
+Recorded CC0 audio lives in `public/audio`, with sources in `public/audio/CREDITS.md`. `src/game/audio.ts` decides which file plays for each screen, city and action.
+
 ## Graphics
 
 All art is generated from code, so there are no image or model files to download. Settings has a graphics quality option (auto, high, battery saver). Without WebGL the board falls back to text labels.

@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { audioSettings, setMusic } from "@/game/audio";
+import { todaysEvent } from "@/game/economy";
+import { configureAudio, initAudio, setScene } from "@/game/audio";
 import type { Screen } from "@/game/types";
 import { useGame } from "@/store/game";
 import { useUi } from "@/store/ui";
 import { Icon } from "./Icon";
+import { needs } from "@/tamagotchi/sim";
+import { usePet } from "@/tamagotchi/store";
 import BoardScreen from "./screens/BoardScreen";
 import Collection from "./screens/Collection";
 import Home from "./screens/Home";
+import Pet from "./screens/Pet";
 import Restaurant from "./screens/Restaurant";
 import Settings from "./screens/Settings";
 import Travel from "./screens/Travel";
@@ -19,6 +23,7 @@ const NAV: { id: Screen; label: string; icon: string }[] = [
   { id: "travel", label: "Travel", icon: "map" },
   { id: "restaurant", label: "Restaurant", icon: "restaurant" },
   { id: "collection", label: "Collection", icon: "book" },
+  { id: "pet", label: "Pet", icon: "pet" },
   { id: "settings", label: "Settings", icon: "gear" },
 ];
 
@@ -28,6 +33,7 @@ const SCREENS: Record<Screen, React.ComponentType> = {
   travel: Travel,
   restaurant: Restaurant,
   collection: Collection,
+  pet: Pet,
   settings: Settings,
 };
 
@@ -91,23 +97,30 @@ export default function Game() {
   const toasts = useUi((s) => s.toasts);
   const coins = useGame((s) => s.coins);
   const stars = useGame((s) => s.stars);
+  const petCalling = usePet((s) => needs(s.pet, s.pet.lastTick).length > 0);
 
   useEffect(() => {
-    let unlisten = () => {};
-    void Promise.resolve(useGame.persist.rehydrate()).then(() => {
-      const { sound, music } = useGame.getState();
-      audioSettings.sound = sound;
-      // Browsers only allow audio after the first interaction
-      if (music) {
-        const start = () => setMusic(useGame.getState().music);
-        window.addEventListener("pointerdown", start, { once: true });
-        unlisten = () => window.removeEventListener("pointerdown", start);
-      }
+    const stopAudio = initAudio();
+    const follow = () => {
+      const game = useGame.getState();
+      configureAudio(game);
+      setScene(useUi.getState().screen, game.current);
+    };
+    const unsubscribe: (() => void)[] = [];
+    let petClock: ReturnType<typeof setInterval>;
+    void Promise.resolve(useGame.persist.rehydrate()).then(async () => {
+      // after the merge save, so that milestone rewards land in it
+      await usePet.persist.rehydrate();
+      usePet.getState().tick();
+      petClock = setInterval(() => usePet.getState().tick(), 30_000);
+      follow();
+      unsubscribe.push(useGame.subscribe(follow), useUi.subscribe(follow));
       setReady(true);
     });
     return () => {
-      unlisten();
-      setMusic(false);
+      unsubscribe.forEach((stop) => stop());
+      stopAudio();
+      clearInterval(petClock);
     };
   }, []);
 
@@ -123,12 +136,21 @@ export default function Game() {
   }
 
   const Current = SCREENS[screen];
+  const play = screen === "board";
+  const event = todaysEvent();
   const wide = screen === "home" || screen === "restaurant" || screen === "board";
 
   return (
-    <main className={`mx-auto flex h-dvh flex-col ${wide ? "max-w-5xl" : "max-w-2xl"}`}>
-      <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
-        <h1 className="truncate text-sm font-extrabold text-rose-500 sm:text-base">Food & Travel Merge</h1>
+    <main className={`mx-auto flex h-dvh flex-col ${play ? "play max-w-5xl" : wide ? "max-w-5xl" : "max-w-2xl"}`}>
+      <header className={`flex shrink-0 items-center justify-between gap-2 px-3 ${play ? "py-1" : "py-2"}`}>
+        <h1 className={play ? "sr-only" : "truncate text-sm font-extrabold text-rose-500 sm:text-base"}>Food & Travel Merge</h1>
+        {play && (
+          <p className="flex min-w-0 items-center gap-1 text-xs font-bold text-rose-500 wide:flex-col wide:text-center wide:text-[10px]" title={`${event.name}: matching orders pay +50% coins`}>
+            <Icon k={event.icon} size={20} />
+            <span className="truncate wide:hidden">{event.name}: +50% coins</span>
+            <span className="hidden wide:block">+50%</span>
+          </p>
+        )}
         <div className="flex shrink-0 gap-1 text-sm font-extrabold">
           <span className="pill" title="Coins">
             <Icon k="ui:coin" size={24} />
@@ -148,17 +170,18 @@ export default function Game() {
         <Current />
       </div>
 
-      <nav aria-label="Main" className="grid shrink-0 grid-cols-6 gap-1 rounded-t-3xl bg-white px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-soft">
+      <nav aria-label="Main" className={`grid shrink-0 grid-cols-7 gap-0.5 bg-white px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-soft ${play ? "rounded-t-2xl pt-0.5" : "rounded-t-3xl pt-1"}`}>
         {NAV.map((n) => (
           <button
             type="button"
             key={n.id}
             onClick={() => go(n.id)}
             aria-current={screen === n.id ? "page" : undefined}
-            className={`nav-item short:py-0 ${screen === n.id ? "nav-active" : ""}`}
+            className={`nav-item relative short:py-0 ${screen === n.id ? "nav-active" : ""}`}
           >
-            <Icon k={`ui:${n.icon}`} size={34} className="nav-icon short:!h-7 short:!w-7" />
-            <span className="w-full truncate text-center text-[10px] font-bold">{n.label}</span>
+            <Icon k={`ui:${n.icon}`} size={34} className={`nav-icon ${play ? "!h-6 !w-6" : "short:!h-7 short:!w-7"}`} />
+            <span className="w-full truncate text-center text-[9px] font-bold sm:text-[10px]">{n.label}</span>
+            {n.id === "pet" && petCalling && <span className="absolute top-0.5 right-1 h-2.5 w-2.5 animate-pulse rounded-full bg-rose-500" title="Your pet is calling" />}
           </button>
         ))}
       </nav>

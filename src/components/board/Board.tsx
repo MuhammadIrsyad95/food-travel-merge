@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { COLS, ROWS } from "@/game/board";
+import { playSfx } from "@/game/audio";
 import { getItem, maxLevel } from "@/game/chains";
 import { GENERATORS } from "@/game/destinations";
 import type { Cell, GeneratorId, Piece } from "@/game/types";
@@ -54,8 +55,10 @@ export function Board() {
     const el = frame.current!;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      const fit = Math.min((width - 24 - GAP * (COLS - 1)) / COLS, (height - 24 - GAP * (ROWS - 1)) / ROWS);
-      setSize(Math.max(22, Math.min(76, Math.floor(fit))));
+      // the tray around the grid is thinner on phones, see .board-tray
+      const tray = window.innerWidth < 500 ? 12 : 24;
+      const fit = Math.min((width - tray - GAP * (COLS - 1)) / COLS, (height - tray - 6 - GAP * (ROWS - 1)) / ROWS);
+      setSize(Math.max(22, Math.min(140, Math.floor(fit))));
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -76,6 +79,7 @@ export function Board() {
   function down(e: React.PointerEvent, index: number) {
     const cell = cells[index];
     if (cell.locked) {
+      playSfx("nope");
       useUi.getState().toast("ui:crate", "Merge next to a crate to open it");
       return;
     }
@@ -140,7 +144,7 @@ export function Board() {
   const bleed = Math.round(size * BLEED);
 
   return (
-    <div ref={frame} className="relative flex min-h-0 flex-1 items-center justify-center">
+    <div ref={frame} className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
       {size > 0 && (
         <div className="board-tray">
           <div ref={grid} className="relative touch-none select-none" style={{ width, height }}>
@@ -205,7 +209,11 @@ function Tile({ index, cell, size, flat, selected, ...handlers }: TileProps) {
         </span>
       )}
       {!locked && piece && piece.kind !== "generator" && size >= 30 && (
-        <span key={piece.uid} className={`badge ${piece.level === maxLevel(piece.id) ? "badge-max" : ""}`}>
+        <span
+          key={piece.uid}
+          className={`badge ${piece.level === maxLevel(piece.id) ? "badge-max" : ""}`}
+          style={size > 60 ? { fontSize: size * 0.14, lineHeight: `${size * 0.19}px`, minWidth: size * 0.23 } : undefined}
+        >
           {piece.level === maxLevel(piece.id) ? "★" : piece.level}
         </span>
       )}

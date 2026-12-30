@@ -1,24 +1,18 @@
 "use client";
 
-import { todaysEvent } from "@/game/economy";
 import { Board } from "../board/Board";
-import { InfoBar } from "../board/InfoBar";
+import { InfoBar, Toolbar } from "../board/InfoBar";
 import { Orders } from "../board/Orders";
-import { Icon } from "../Icon";
 
+/** Upright: orders, board, tools from top to bottom. Sideways: the same three side by side. */
 export default function BoardScreen() {
-  const event = todaysEvent();
   return (
-    <div className="flex h-full flex-col">
-      <p className="flex shrink-0 items-center justify-center gap-1 text-center text-xs font-bold text-rose-500 land:hidden">
-        <Icon k={event.icon} size={20} /> {event.name}: matching orders pay +50% coins
-      </p>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row land:flex-row">
-        <Orders />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col land:flex-row">
-          <Board />
-          <InfoBar />
-        </div>
+    <div className="flex h-full min-h-0 flex-col wide:flex-row">
+      <Orders />
+      <Board />
+      <div className="shrink-0 space-y-1 px-1.5 pb-1 wide:flex wide:w-36 md:wide:w-44 wide:flex-col wide:justify-center wide:overflow-y-auto wide:py-1 lg:wide:w-64">
+        <InfoBar />
+        <Toolbar />
       </div>
     </div>
   );

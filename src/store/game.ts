@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { audioSettings, playSfx, setMusic } from "@/game/audio";
+import { playSfx } from "@/game/audio";
 import { BASE_INVENTORY, countItem, createDestinationState, hasGenerator, nearestFree, neighbors } from "@/game/board";
 import { getItem, itemKey, maxLevel } from "@/game/chains";
 import { destById, generatorChain, GENERATORS } from "@/game/destinations";
@@ -37,6 +37,10 @@ interface SaveData {
   uid: number;
   sound: boolean;
   music: boolean;
+  /** volumes run from 0 to 1 */
+  musicVolume: number;
+  sfxVolume: number;
+  ambienceVolume: number;
   quality: Quality;
 }
 
@@ -59,8 +63,13 @@ interface Actions {
   claimAchievement: (id: string) => void;
   toggleSound: () => void;
   toggleMusic: () => void;
+  setVolume: (channel: "musicVolume" | "sfxVolume" | "ambienceVolume", value: number) => void;
   setQuality: (quality: Quality) => void;
   reset: () => void;
+  /** bonus income from outside the merge board (the pet) */
+  grant: (coins: number, stars: number) => void;
+  /** removes one item, from storage first; false if there is none */
+  takeItem: (chain: string, level: number) => boolean;
 }
 
 export type GameState = SaveData & Actions;
@@ -113,6 +122,9 @@ function newSave(): SaveData {
     uid: n,
     sound: true,
     music: false,
+    musicVolume: 0.5,
+    sfxVolume: 0.8,
+    ambienceVolume: 0.6,
     quality: "auto",
   };
 }
@@ -222,6 +234,7 @@ export const useGame = create<GameState>()(
             playSfx("merge", mergedLevel);
             emitFx({ type: "merge", from, to, model: `food:${mergedChain}:${mergedLevel - 1}` });
           }
+          if (opened) playSfx("crate");
           crates.forEach((cell) => emitFx({ type: "open", cell }));
           if (opened) notify("ui:crate", opened > 1 ? `${opened} crates opened!` : "Crate opened!");
         },
@@ -234,9 +247,12 @@ export const useGame = create<GameState>()(
             cells[index].piece = null;
           });
           if (ok) {
-            playSfx("spawn");
+            playSfx("store");
             emitFx({ type: "vanish", cell: index });
-          } else notify("ui:shelves", "Storage is full");
+          } else {
+            playSfx("nope");
+            notify("ui:shelves", "Storage is full");
+          }
         },
 
         retrieve: (slot) => {
@@ -247,8 +263,11 @@ export const useGame = create<GameState>()(
             cells[spot].piece = { uid: uid(), kind: "item", id: ref.chain, level: ref.level, merged: true };
             place.inventory.splice(slot, 1);
           });
-          if (ok) playSfx("spawn");
-          else notify("ui:crate", "No free space on the board");
+          if (ok) playSfx("store");
+          else {
+            playSfx("nope");
+            notify("ui:crate", "No free space on the board");
+          }
         },
 
         sell: (index) => {
@@ -271,8 +290,11 @@ export const useGame = create<GameState>()(
             patch.coins = s.coins - bubbleCost(p.level);
             cells[index].piece = { uid: uid(), kind: "item", id: p.id, level: p.level, merged: true };
           });
-          if (ok) playSfx("serve");
-          else notify("ui:coin", "Not enough coins yet");
+          if (ok) playSfx("bubble");
+          else {
+            playSfx("nope");
+            notify("ui:coin", "Not enough coins yet");
+          }
         },
 
         popBubble: (index) => {
@@ -282,7 +304,7 @@ export const useGame = create<GameState>()(
             cells[index].piece = null;
           });
           if (ok) {
-            playSfx("coin");
+            playSfx("bubble");
             emitFx({ type: "vanish", cell: index });
           }
         },
@@ -348,7 +370,7 @@ export const useGame = create<GameState>()(
             place.upgrades = { ...place.upgrades, [id]: level + 1 };
           });
           if (ok) {
-            playSfx("unlock");
+            playSfx("upgrade");
             notify(`ui:${up.icon}`, `${up.name} upgraded!`);
           }
         },
@@ -361,7 +383,7 @@ export const useGame = create<GameState>()(
             place.decorations = [...place.decorations, id];
           });
           if (ok) {
-            playSfx("unlock");
+            playSfx("upgrade");
             useUi.getState().party();
           }
         },
@@ -380,7 +402,7 @@ export const useGame = create<GameState>()(
             current: id,
             uid: n,
           });
-          playSfx("unlock");
+          playSfx("city");
           useUi.getState().party();
           useUi.getState().select(null);
           useUi.getState().showReward({ icon: `city:${id}`, title: `Welcome to ${dest.city}!`, text: `${dest.restaurant} is open for business.` });
@@ -400,7 +422,7 @@ export const useGame = create<GameState>()(
           const coins = DAILY_REWARDS[s.dailyCount % DAILY_REWARDS.length];
           earn(patch, s, coins);
           set({ ...patch, lastDaily: today, dailyCount: s.dailyCount + 1 });
-          playSfx("unlock");
+          playSfx("reward");
           useUi.getState().party();
           useUi.getState().showReward({ icon: "ui:gift", title: "Daily gift", text: `+${coins} coins. Come back any day for more.` });
         },
@@ -414,7 +436,7 @@ export const useGame = create<GameState>()(
             earn(patch, s, mission.coins);
           });
           if (ok) {
-            playSfx("unlock");
+            playSfx("reward");
             useUi.getState().party();
             useUi.getState().showReward({ icon: `ui:${mission.icon}`, title: "Mission complete!", text: `+${mission.coins} coins and +${mission.stars} stars` });
           }
@@ -427,28 +449,38 @@ export const useGame = create<GameState>()(
           const patch: Partial<SaveData> = {};
           earn(patch, s, a.coins);
           set({ ...patch, claimedAchievements: [...s.claimedAchievements, id] });
-          playSfx("unlock");
+          playSfx("reward");
           useUi.getState().party();
           useUi.getState().showReward({ icon: `ui:${a.icon}`, title: a.name, text: `Achievement reward: +${a.coins} coins` });
         },
 
-        toggleSound: () => {
-          const sound = !get().sound;
-          audioSettings.sound = sound;
-          set({ sound });
-        },
-
-        toggleMusic: () => {
-          const music = !get().music;
-          setMusic(music);
-          set({ music });
-        },
+        // the audio engine follows these through a subscription, see components/Game
+        toggleSound: () => set({ sound: !get().sound }),
+        toggleMusic: () => set({ music: !get().music }),
+        setVolume: (channel, value) => set({ [channel]: Math.min(1, Math.max(0, value)) }),
 
         setQuality: (quality) => set({ quality }),
 
+        grant: (coins, stars) => {
+          const s = get();
+          set({ coins: s.coins + coins, stars: s.stars + stars, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } });
+        },
+
+        takeItem: (chain, level) =>
+          edit(({ place, cells }) => {
+            const stored = place.inventory.findIndex((i) => i.chain === chain && i.level === level);
+            if (stored >= 0) {
+              place.inventory.splice(stored, 1);
+              return;
+            }
+            const cell = cells.find((c) => !c.locked && c.piece?.kind === "item" && c.piece.id === chain && c.piece.level === level);
+            if (!cell) return false;
+            cell.piece = null;
+          }),
+
         reset: () => {
-          const { sound, music, quality } = get();
-          set({ ...newSave(), sound, music, quality });
+          const { sound, music, musicVolume, sfxVolume, ambienceVolume, quality } = get();
+          set({ ...newSave(), sound, music, musicVolume, sfxVolume, ambienceVolume, quality });
           useUi.getState().select(null);
           notify("ui:sprout", "A fresh journey begins");
         },

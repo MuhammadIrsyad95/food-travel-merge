@@ -60,7 +60,7 @@ export function Orders() {
   }
 
   return (
-    <div className="flex shrink-0 gap-2 overflow-x-auto px-2 py-1 lg:w-64 lg:flex-col lg:overflow-y-auto land:w-52 land:flex-col land:overflow-y-auto">
+    <div className="flex shrink-0 gap-1.5 overflow-x-auto px-1.5 py-0.5 wide:w-44 md:wide:w-48 wide:flex-col wide:justify-center-safe wide:overflow-y-auto wide:py-1 lg:wide:w-64">
       {place.orders.map((order) => {
         const person = dest.customers[order.customer];
         const ready = order.lines.every((l) => countItem(place, l) >= l.qty);
@@ -68,58 +68,62 @@ export function Orders() {
         return (
           <article
             key={order.id}
-            className={`card-in relative flex min-w-[10.5rem] flex-1 flex-col gap-1 rounded-2xl border-2 p-2 shadow-soft short:gap-0.5 short:p-1 lg:flex-none land:min-w-0 land:flex-none ${
+            className={`card-in relative flex min-w-[12rem] flex-1 items-center gap-1 rounded-2xl border-2 p-1 shadow-soft wide:min-w-0 wide:flex-none ${
               ready ? "border-emerald-300 bg-emerald-50" : "border-white bg-white/90"
             }`}
           >
-            <button
-              type="button"
-              aria-label="Skip this order"
-              title="Skip this order"
-              onClick={() => skip(order.id)}
-              className="absolute top-1 right-1 h-6 w-6 rounded-full text-xs text-stone-400 hover:bg-stone-100"
-            >
-              ✕
-            </button>
-            <div className="flex items-center gap-2">
-              <span className={`portrait ${ready ? "portrait-ready" : ""}`}>
-                <Icon k={`person:${dest.id}:${order.customer}:${ready ? "excited" : order.id % 2 ? "curious" : "happy"}`} size={56} className="portrait-img" alt={person.name} />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold">{person.name}</p>
-                <p className="flex items-center gap-0.5 text-xs font-extrabold text-amber-600">
-                  <Icon k="ui:coin" size={15} />
-                  {order.coins} <Icon k="ui:star" size={15} />
-                  {order.stars}
-                  {festive && (
-                    <span title={event.name}>
-                      <Icon k="ui:party" size={16} />
-                    </span>
-                  )}
-                </p>
+            <span className={`portrait ${ready ? "portrait-ready" : ""}`}>
+              <Icon k={`person:${dest.id}:${order.customer}:${ready ? "excited" : order.id % 2 ? "curious" : "happy"}`} size={48} className="portrait-img" alt={person.name} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1 text-xs leading-4 font-bold">
+                <span className="truncate">{person.name}</span>
+                {festive && (
+                  <span title={event.name} className="shrink-0">
+                    <Icon k="ui:party" size={13} />
+                  </span>
+                )}
+              </p>
+              <div className="flex gap-1">
+                {order.lines.map((line) => {
+                  const have = Math.min(line.qty, countItem(place, line));
+                  return (
+                    <button
+                      type="button"
+                      key={`${line.chain}${line.level}`}
+                      title={`${itemName(line)} · level ${line.level}`}
+                      onClick={() => useUi.getState().toast(foodKey(line.chain, line.level), `${itemName(line)} · level ${line.level}`)}
+                      className={`flex flex-col items-center rounded-lg px-0.5 ${have >= line.qty ? "bg-emerald-100" : "bg-orange-50"}`}
+                    >
+                      <Icon k={foodKey(line.chain, line.level)} size={34} alt={itemName(line)} />
+                      <span className="text-[9px] leading-3 font-bold text-stone-500">
+                        {have}/{line.qty}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <div className="flex gap-1">
-              {order.lines.map((line) => {
-                const have = Math.min(line.qty, countItem(place, line));
-                return (
-                  <button
-                    type="button"
-                    key={`${line.chain}${line.level}`}
-                    onClick={() => useUi.getState().toast(foodKey(line.chain, line.level), `${itemName(line)} · level ${line.level}`)}
-                    className={`flex flex-1 flex-col items-center rounded-xl py-0.5 short:flex-row short:justify-center short:gap-1 short:py-0 ${have >= line.qty ? "bg-emerald-100" : "bg-orange-50"}`}
-                  >
-                    <Icon k={foodKey(line.chain, line.level)} size={44} className="short:!h-7 short:!w-7" alt={itemName(line)} />
-                    <span className="text-[11px] font-bold text-stone-500">
-                      {have}/{line.qty} · Lv{line.level}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="flex shrink-0 flex-col items-end gap-0.5">
+              <button
+                type="button"
+                aria-label="Skip this order"
+                title="Skip this order"
+                onClick={() => skip(order.id)}
+                className="h-5 w-6 rounded-full text-[11px] leading-5 text-stone-400 hover:bg-stone-100"
+              >
+                ✕
+              </button>
+              <p className="flex items-center text-[10px] leading-3 font-extrabold text-amber-600">
+                <Icon k="ui:coin" size={11} />
+                {order.coins}
+                <Icon k="ui:star" size={11} />
+                {order.stars}
+              </p>
+              <button type="button" disabled={!ready} onClick={(e) => deliver(order, e.currentTarget)} className="btn btn-go !min-h-7 !px-2 !py-0 text-[11px]">
+                {ready ? "Serve!" : "Serve"}
+              </button>
             </div>
-            <button type="button" disabled={!ready} onClick={(e) => deliver(order, e.currentTarget)} className="btn btn-go !py-1 text-sm short:!min-h-7 short:!py-0">
-              {ready ? "Serve!" : "Waiting…"}
-            </button>
           </article>
         );
       })}

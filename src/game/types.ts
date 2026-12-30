@@ -10,7 +10,7 @@ export type DestinationId =
   | "bangkok"
   | "london";
 
-export type Screen = "home" | "board" | "travel" | "restaurant" | "collection" | "settings";
+export type Screen = "home" | "board" | "travel" | "restaurant" | "collection" | "pet" | "settings";
 
 export interface ItemDef {
   name: string;

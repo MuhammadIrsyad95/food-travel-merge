@@ -18,8 +18,19 @@ function Toggle({ icon, label, on, flip }: { icon: string; label: string; on: bo
   );
 }
 
+function Volume({ icon, label, value, muted, set }: { icon: string; label: string; value: number; muted: boolean; set: (value: number) => void }) {
+  return (
+    <label className={`card flex items-center gap-2 text-sm font-bold ${muted ? "opacity-50" : ""}`}>
+      <Icon k={icon} size={24} />
+      <span className="w-20 shrink-0">{label}</span>
+      <input type="range" min={0} max={100} step={5} value={Math.round(value * 100)} onChange={(e) => set(Number(e.target.value) / 100)} className="min-w-0 flex-1 accent-rose-400" />
+      <span className="w-9 text-right text-stone-500">{Math.round(value * 100)}%</span>
+    </label>
+  );
+}
+
 export default function Settings() {
-  const { sound, music, quality, stats, toggleSound, toggleMusic, setQuality, reset } = useGame();
+  const { sound, music, musicVolume, sfxVolume, ambienceVolume, quality, stats, toggleSound, toggleMusic, setVolume, setQuality, reset } = useGame();
   const [confirming, setConfirming] = useState(false);
 
   return (
@@ -27,6 +38,10 @@ export default function Settings() {
       <h2 className="text-lg font-extrabold">Settings</h2>
       <Toggle icon="ui:sound" label="Sound effects" on={sound} flip={toggleSound} />
       <Toggle icon="ui:music" label="Background music" on={music} flip={toggleMusic} />
+      <Volume icon="ui:music" label="Music" value={musicVolume} muted={!music} set={(v) => setVolume("musicVolume", v)} />
+      <Volume icon="ui:sound" label="Effects" value={sfxVolume} muted={!sound} set={(v) => setVolume("sfxVolume", v)} />
+      {/* city ambience is part of the game's sounds, so it follows the sound switch */}
+      <Volume icon="ui:sprout" label="Ambience" value={ambienceVolume} muted={!sound} set={(v) => setVolume("ambienceVolume", v)} />
 
       <fieldset className="card">
         <legend className="sr-only">Graphics quality</legend>
