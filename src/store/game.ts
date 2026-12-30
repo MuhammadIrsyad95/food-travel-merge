@@ -42,6 +42,8 @@ interface SaveData {
   sfxVolume: number;
   ambienceVolume: number;
   quality: Quality;
+  /** keep a touch device in portrait while in full screen */
+  upright: boolean;
 }
 
 interface Actions {
@@ -65,6 +67,7 @@ interface Actions {
   toggleMusic: () => void;
   setVolume: (channel: "musicVolume" | "sfxVolume" | "ambienceVolume", value: number) => void;
   setQuality: (quality: Quality) => void;
+  toggleUpright: () => void;
   reset: () => void;
   /** bonus income from outside the merge board (the pet) */
   grant: (coins: number, stars: number) => void;
@@ -126,6 +129,7 @@ function newSave(): SaveData {
     sfxVolume: 0.8,
     ambienceVolume: 0.6,
     quality: "auto",
+    upright: true,
   };
 }
 
@@ -460,6 +464,7 @@ export const useGame = create<GameState>()(
         setVolume: (channel, value) => set({ [channel]: Math.min(1, Math.max(0, value)) }),
 
         setQuality: (quality) => set({ quality }),
+        toggleUpright: () => set({ upright: !get().upright }),
 
         grant: (coins, stars) => {
           const s = get();
@@ -479,8 +484,8 @@ export const useGame = create<GameState>()(
           }),
 
         reset: () => {
-          const { sound, music, musicVolume, sfxVolume, ambienceVolume, quality } = get();
-          set({ ...newSave(), sound, music, musicVolume, sfxVolume, ambienceVolume, quality });
+          const { sound, music, musicVolume, sfxVolume, ambienceVolume, quality, upright } = get();
+          set({ ...newSave(), sound, music, musicVolume, sfxVolume, ambienceVolume, quality, upright });
           useUi.getState().select(null);
           notify("ui:sprout", "A fresh journey begins");
         },

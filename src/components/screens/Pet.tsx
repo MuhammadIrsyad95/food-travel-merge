@@ -9,11 +9,14 @@ const BUTTONS: { id: Button; hint: string }[] = [
   { id: "B", hint: "Move to the next choice" },
   { id: "C", hint: "Cancel or go back" },
 ];
+/** Kept between visits, so menus and the guessing game are where you left them. */
+let toy: ReturnType<typeof createController> | null = null;
+
 const KEYS: Record<string, Button> = { a: "A", b: "B", c: "C", "1": "A", "2": "B", "3": "C" };
 
 export default function Pet() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [controller] = useState(createController);
+  const [controller] = useState(() => (toy ??= createController()));
   const [status, setStatus] = useState("");
   const [down, setDown] = useState<Button | null>(null);
 

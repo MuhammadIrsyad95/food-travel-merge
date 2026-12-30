@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useGame } from "@/store/game";
+import { applyOrientation, fullscreenSupported, isInstalled, isTouch, toggleFullscreen, useFullscreen } from "../fullscreen";
 import { Icon } from "../Icon";
 
 function Toggle({ icon, label, on, flip }: { icon: string; label: string; on: boolean; flip: () => void }) {
@@ -29,6 +30,38 @@ function Volume({ icon, label, value, muted, set }: { icon: string; label: strin
   );
 }
 
+function Display() {
+  const active = useFullscreen();
+  const { upright, toggleUpright } = useGame();
+  const supported = fullscreenSupported();
+  const installed = isInstalled() && !active;
+
+  return (
+    <>
+      {installed ? (
+        <p className="card text-sm font-bold">Running as an app, already full screen.</p>
+      ) : supported ? (
+        <Toggle icon="ui:compass" label="Full screen" on={active} flip={() => void toggleFullscreen().catch(() => {})} />
+      ) : (
+        <p className="card text-sm">
+          <span className="font-bold">Full screen is not available in this browser.</span> To hide the browser bars, use its menu to add the game to your Home Screen, then open it from that icon.
+        </p>
+      )}
+      {isTouch() && (supported || installed) && (
+        <Toggle
+          icon="ui:restaurant"
+          label="Keep upright in full screen"
+          on={upright}
+          flip={() => {
+            toggleUpright();
+            applyOrientation();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export default function Settings() {
   const { sound, music, musicVolume, sfxVolume, ambienceVolume, quality, stats, toggleSound, toggleMusic, setVolume, setQuality, reset } = useGame();
   const [confirming, setConfirming] = useState(false);
@@ -36,6 +69,7 @@ export default function Settings() {
   return (
     <div className="mx-auto h-full max-w-md space-y-3 overflow-y-auto p-4">
       <h2 className="text-lg font-extrabold">Settings</h2>
+      <Display />
       <Toggle icon="ui:sound" label="Sound effects" on={sound} flip={toggleSound} />
       <Toggle icon="ui:music" label="Background music" on={music} flip={toggleMusic} />
       <Volume icon="ui:music" label="Music" value={musicVolume} muted={!music} set={(v) => setVolume("musicVolume", v)} />

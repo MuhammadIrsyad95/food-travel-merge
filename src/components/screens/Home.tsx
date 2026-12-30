@@ -39,6 +39,13 @@ export function MissionList() {
   );
 }
 
+/** The rest of the restaurant business, reached from here rather than from the tab bar */
+const PLACES = [
+  { id: "travel", label: "Travel", icon: "ui:map" },
+  { id: "restaurant", label: "Restaurant & decor", icon: "ui:restaurant" },
+  { id: "collection", label: "Collection book", icon: "ui:book" },
+] as const;
+
 export default function Home() {
   const dest = destById(useGame((s) => s.current));
   const place = usePlace();
@@ -69,6 +76,14 @@ export default function Home() {
             <Icon k="ui:kitchen" size={34} /> Open the kitchen
           </span>
         </button>
+        <div className="grid grid-cols-3 gap-2">
+          {PLACES.map((p) => (
+            <button type="button" key={p.id} className="card flex min-w-0 flex-col items-center text-center" onClick={() => go(p.id)}>
+              <Icon k={p.icon} size={48} />
+              <span className="text-xs leading-tight font-bold">{p.label}</span>
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className="card text-left disabled:opacity-60" disabled={!dailyReady} onClick={claimDaily}>
             <p className="flex items-center gap-1 font-bold">
